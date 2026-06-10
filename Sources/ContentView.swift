@@ -16096,6 +16096,14 @@ struct TabItemView: View, Equatable {
             }
 
             if !tabColorPalette.isEmpty {
+                Button {
+                    applyAutoTabColor(targetIds: targetIds)
+                } label: {
+                    Label(String(localized: "contextMenu.autoColor", defaultValue: "Auto Color"), systemImage: "wand.and.stars")
+                }
+            }
+
+            if !tabColorPalette.isEmpty {
                 Divider()
             }
 
@@ -16907,6 +16915,10 @@ struct TabItemView: View, Equatable {
 
     private func applyTabColor(_ hex: String?, targetIds: [UUID]) {
         tabManager.applyWorkspaceColor(hex, toWorkspaceIds: targetIds)
+    }
+
+    private func applyAutoTabColor(targetIds: [UUID]) {
+        tabManager.applyAutoWorkspaceColor(toWorkspaceIds: targetIds)
     }
 
     private func promptCustomColor(targetIds: [UUID]) {

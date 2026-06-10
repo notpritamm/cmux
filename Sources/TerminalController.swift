@@ -6988,9 +6988,19 @@ class TerminalController {
                 }
                 let colorInput = colorRaw.trimmingCharacters(in: .whitespacesAndNewlines)
                 // Resolve named colors from the effective palette, including file-defined additions.
+                // "auto" resolves before palette names so a palette entry of the
+                // same name cannot shadow the keyword.
                 let effectivePalette = WorkspaceTabColorSettings.palette()
                 let hex: String
-                if let entry = effectivePalette.first(where: {
+                var autoAssigned = false
+                if WorkspaceTabColorSettings.isAutoColorKeyword(colorInput) {
+                    guard let autoHex = tabManager.autoWorkspaceColorHex(excludingWorkspaceIds: [workspace.id]) else {
+                        result = .err(code: "invalid_params", message: "Cannot auto-assign a color: the workspace color palette is empty.", data: nil)
+                        return
+                    }
+                    hex = autoHex
+                    autoAssigned = true
+                } else if let entry = effectivePalette.first(where: {
                     $0.name.caseInsensitiveCompare(colorInput) == .orderedSame
                 }) {
                     hex = entry.hex
@@ -6998,13 +7008,13 @@ class TerminalController {
                     hex = normalized
                 } else {
                     let colorNames = effectivePalette.map(\.name)
-                    result = .err(code: "invalid_params", message: "Invalid color. Use a hex value (#RRGGBB) or a named color.", data: [
+                    result = .err(code: "invalid_params", message: "Invalid color. Use a hex value (#RRGGBB), a named color, or \"auto\".", data: [
                         "named_colors": colorNames
                     ])
                     return
                 }
                 tabManager.setTabColor(tabId: workspace.id, color: hex)
-                finish(["color": hex])
+                finish(autoAssigned ? ["color": hex, "auto_assigned": true] : ["color": hex])
 
             case "clear_color":
                 tabManager.setTabColor(tabId: workspace.id, color: nil)

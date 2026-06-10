@@ -212,6 +212,8 @@ Workspace and tab action names:
 | `workspace-action` | `pin`, `unpin`, `rename`, `clear-name`, `set-description`, `clear-description`, `move-up`, `move-down`, `move-top`, `close-others`, `close-above`, `close-below`, `mark-read`, `mark-unread`, `set-color`, `clear-color` |
 | `tab-action` | `rename`, `clear-name`, `close-left`, `close-right`, `close-others`, `new-terminal-right`, `new-browser-right`, `reload`, `duplicate`, `pin`, `unpin`, `mark-unread` |
 
+`set-color` accepts a palette color name, a `#RRGGBB` hex value, or `auto`. `auto` picks the least-used palette color across the window's workspaces so each workspace stays visually distinct (the response reports the resolved color and `auto_assigned: true`); it resolves before palette names, so a palette entry literally named "auto" must be addressed by hex.
+
 tmux compatibility commands:
 
 | Command | Contract |
