@@ -13380,12 +13380,17 @@ struct CMUXCLI {
               --workspace <id|ref|index>   Target workspace (default: current/$CMUX_WORKSPACE_ID)
               --window <id|ref|index>      Window context for workspace refs and indexes
               --title <text>               Title for rename
-              --color <name|#hex>          Color for set-color (name or #RRGGBB hex)
+              --color <name|#hex|auto>     Color for set-color (name, #RRGGBB hex, or auto)
               --description <text>         Description for set-description
 
             Named colors:
               Red, Crimson, Orange, Amber, Olive, Green, Teal, Aqua,
               Blue, Navy, Indigo, Purple, Magenta, Rose, Brown, Charcoal
+
+            Auto color:
+              "auto" picks the least-used palette color across the window's
+              workspaces, so each workspace stays visually distinct (useful
+              when agents color their own tabs).
 
             Example:
               cmux workspace-action --workspace workspace:2 --action pin
@@ -13394,6 +13399,7 @@ struct CMUXCLI {
               cmux workspace-action --action set-color --color blue
               cmux workspace-action --action set-color --color "#C0392B"
               cmux workspace-action set-color Amber
+              cmux workspace-action set-color auto
               cmux workspace-action --action set-description --description "Ship checklist"
               cmux workspace-action --action set-description $'Ship checklist\n- verify build\n- post notes'
               cmux workspace-action clear-color

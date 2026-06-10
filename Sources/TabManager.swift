@@ -553,6 +553,33 @@ enum WorkspaceTabColorSettings {
         return "#" + body.uppercased()
     }
 
+    /// Keyword accepted by every color entrypoint (context menu, socket, CLI)
+    /// that requests an automatically chosen palette color.
+    static let autoColorKeyword = "auto"
+
+    static func isAutoColorKeyword(_ raw: String) -> Bool {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare(autoColorKeyword) == .orderedSame
+    }
+
+    /// Picks the least-used palette color given the colors currently in use.
+    /// Ties break by palette order so assignment stays deterministic.
+    static func autoColorHex(usedHexes: [String], defaults: UserDefaults = .standard) -> String? {
+        let palette = palette(defaults: defaults)
+        guard !palette.isEmpty else { return nil }
+
+        var usage: [String: Int] = [:]
+        for raw in usedHexes {
+            guard let normalized = normalizedHex(raw) else { continue }
+            usage[normalized, default: 0] += 1
+        }
+
+        let ranked = palette.enumerated().map { index, entry in
+            (count: usage[entry.hex] ?? 0, index: index, hex: entry.hex)
+        }
+        return ranked.min { ($0.count, $0.index) < ($1.count, $1.index) }?.hex
+    }
+
     static func displayColor(
         hex: String,
         colorScheme: ColorScheme,
@@ -4040,6 +4067,29 @@ class TabManager: ObservableObject {
     func applyWorkspacePaletteColor(named name: String, toWorkspaceIds workspaceIds: [UUID]) {
         guard let color = WorkspaceTabColorSettings.currentColorHex(named: name) else { return }
         applyWorkspaceColor(color, toWorkspaceIds: workspaceIds)
+    }
+
+    func autoWorkspaceColorHex(
+        excludingWorkspaceIds excludedIds: Set<UUID> = [],
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        let usedHexes = tabs
+            .filter { !excludedIds.contains($0.id) }
+            .compactMap(\.customColor)
+        return WorkspaceTabColorSettings.autoColorHex(usedHexes: usedHexes, defaults: defaults)
+    }
+
+    func applyAutoWorkspaceColor(toWorkspaceIds workspaceIds: [UUID], defaults: UserDefaults = .standard) {
+        guard !workspaceIds.isEmpty else { return }
+        // Assign sequentially so a multi-selection receives distinct colors:
+        // pending targets are excluded from the usage count, while targets
+        // assigned earlier in the loop count via their fresh color.
+        var pendingIds = Set(workspaceIds)
+        for workspaceId in workspaceIds {
+            guard let hex = autoWorkspaceColorHex(excludingWorkspaceIds: pendingIds, defaults: defaults) else { return }
+            setTabColor(tabId: workspaceId, color: hex)
+            pendingIds.remove(workspaceId)
+        }
     }
 
     func setWorkspaceTerminalScrollBarHidden(tabId: UUID, hidden: Bool) {

@@ -1,4 +1,5 @@
 import XCTest
+import Testing
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -7210,5 +7211,98 @@ final class ExtensionWorktreePrototypeTests: XCTestCase {
             throw NSError(domain: "ExtensionWorktreePrototypeTests", code: Int(process.terminationStatus))
         }
         return output
+    }
+}
+
+@Suite("Auto workspace color")
+struct AutoWorkspaceColorTests {
+    private static func makeScopedDefaults() throws -> UserDefaults {
+        let suiteName = "auto-workspace-color-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
+    }
+
+    /// Palette resolves in default-palette order: Red, Green, Blue.
+    private static func seedThreeColorPalette(into defaults: UserDefaults) {
+        WorkspaceTabColorSettings.persistPaletteMap(
+            ["Red": "#C0392B", "Green": "#196F3D", "Blue": "#1565C0"],
+            defaults: defaults
+        )
+    }
+
+    @Test func picksFirstPaletteColorWhenNoneUsed() throws {
+        let defaults = try Self.makeScopedDefaults()
+        Self.seedThreeColorPalette(into: defaults)
+
+        #expect(WorkspaceTabColorSettings.autoColorHex(usedHexes: [], defaults: defaults) == "#C0392B")
+    }
+
+    @Test func picksLeastUsedColorBreakingTiesByPaletteOrder() throws {
+        let defaults = try Self.makeScopedDefaults()
+        Self.seedThreeColorPalette(into: defaults)
+
+        #expect(
+            WorkspaceTabColorSettings.autoColorHex(usedHexes: ["#C0392B"], defaults: defaults) == "#196F3D"
+        )
+        #expect(
+            WorkspaceTabColorSettings.autoColorHex(
+                usedHexes: ["#C0392B", "#C0392B", "#196F3D", "#1565C0"],
+                defaults: defaults
+            ) == "#196F3D"
+        )
+        #expect(
+            WorkspaceTabColorSettings.autoColorHex(
+                usedHexes: ["#C0392B", "#196F3D", "#1565C0"],
+                defaults: defaults
+            ) == "#C0392B"
+        )
+    }
+
+    @Test func ignoresUnparseableUsedColorsAndEmptyPalette() throws {
+        let defaults = try Self.makeScopedDefaults()
+        Self.seedThreeColorPalette(into: defaults)
+        #expect(
+            WorkspaceTabColorSettings.autoColorHex(usedHexes: ["not-a-color"], defaults: defaults) == "#C0392B"
+        )
+
+        let emptyDefaults = try Self.makeScopedDefaults()
+        WorkspaceTabColorSettings.persistPaletteMap([:], defaults: emptyDefaults)
+        #expect(WorkspaceTabColorSettings.autoColorHex(usedHexes: [], defaults: emptyDefaults) == nil)
+    }
+
+    @MainActor
+    @Test func assignsDistinctColorsAcrossMultiSelection() throws {
+        let defaults = try Self.makeScopedDefaults()
+        Self.seedThreeColorPalette(into: defaults)
+
+        let manager = TabManager()
+        let first = try #require(manager.tabs.first)
+        let second = manager.addWorkspace()
+        let third = manager.addWorkspace()
+
+        manager.applyAutoWorkspaceColor(
+            toWorkspaceIds: [first.id, second.id, third.id],
+            defaults: defaults
+        )
+
+        #expect(first.customColor == "#C0392B")
+        #expect(second.customColor == "#196F3D")
+        #expect(third.customColor == "#1565C0")
+    }
+
+    @MainActor
+    @Test func excludesTargetWorkspaceCurrentColorFromUsage() throws {
+        let defaults = try Self.makeScopedDefaults()
+        Self.seedThreeColorPalette(into: defaults)
+
+        let manager = TabManager()
+        let first = try #require(manager.tabs.first)
+        manager.setTabColor(tabId: first.id, color: "#C0392B")
+
+        #expect(
+            manager.autoWorkspaceColorHex(excludingWorkspaceIds: [first.id], defaults: defaults) == "#C0392B"
+        )
+        #expect(manager.autoWorkspaceColorHex(defaults: defaults) == "#196F3D")
     }
 }
